@@ -41,3 +41,38 @@ test('floor adjustment rotates a horizontal pair upright without leaving the boa
 test('clearing top half of a vertical pair releases lower half',()=>{const b=emptyBoard();for(let x=1;x<4;x++)b[9][x]=knot(0);b[9][4]={color:0,knot:false,link:84};b[10][4]={color:2,knot:false,link:76};const r=resolve(b);assert.equal(r.removed,4);assert.deepEqual(b[13][4],{color:2,knot:false,link:null});});
 test('isolated longer match removes every member and repeated resolution scores zero',()=>{const b=emptyBoard();for(let x=0;x<8;x++)b[13][x]=knot(2);assert.deepEqual(resolve(b),{waves:1,removed:8,knots:8,score:800});assert.deepEqual(resolve(b),{waves:0,removed:0,knots:0,score:0});});
 test('save rejects invalid entry totals, statuses, colors and colliding active pairs',()=>{for(const change of [(g:Game)=>g.entry.score=1,(g:Game)=>g.status='complete',(g:Game)=>g.active!.y=11,(g:Game)=>g.next=[9,1] as never,(g:Game)=>g.board[1][1]={color:0,knot:true,link:10}]){const g=newGame();change(g);assert.equal(decode(encode(g)),null);}});
+
+test('damaged saves reject out-of-bounds, dangling, and non-reciprocal board links',()=>{
+ const cases=[
+  {at:[0,0], cell:{color:0,knot:false,link:112},other:null},
+  {at:[0,0], cell:{color:0,knot:false,link:1},other:null},
+  {at:[0,0], cell:{color:0,knot:false,link:1},other:{color:1,knot:false,link:null}},
+  {at:[0,0], cell:{color:0,knot:false,link:1},other:{color:1,knot:true,link:null}},
+ ];
+ for(const {at,cell,other} of cases){
+  const g=newGame();
+  g.board[at[1]][at[0]]=cell as Game['board'][number][number];
+  if(other)g.board[0][1]=other as Game['board'][number][number];
+  assert.equal(decode(encode(g)),null);
+ }
+});
+test('inconsistent save metadata is rejected before resuming a board',()=>{
+ const cases:[string,(g:Game)=>void][]=[
+  ['missing active pair',g=>{g.active=null;}],
+  ['terminal state with active pair',g=>{g.status='lost';}],
+  ['invalid last wave',g=>{g.last.waves=29;}],
+  ['invalid removed count',g=>{g.last.removed=-1;}],
+  ['invalid knot count',g=>{g.last.knots=113;}],
+  ['invalid last score',g=>{g.last.score=-1;}],
+  ['invalid row width',g=>{g.board[0].pop();}],
+  ['invalid height',g=>{g.board.pop();}],
+  ['invalid direction',g=>{g.active!.dir=4;}],
+  ['invalid column',g=>{g.active!.x=-1;}],
+  ['invalid row',g=>{g.active!.y=14;}],
+  ['invalid active colors',g=>{g.active!.colors=[-1,0] as never;}]
+ ];
+ for(const [name,mutate] of cases){
+  const g=newGame();mutate(g);
+  assert.equal(decode(encode(g)),null,name);
+ }
+});
