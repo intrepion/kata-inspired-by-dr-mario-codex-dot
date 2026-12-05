@@ -41,11 +41,40 @@ test('Prism Orchard board, help focus and saved progress follow player controls'
  click();run();
  const right=actions.find(x=>x.dataset.action==='right');
  const before=state().active.x;
+ const timeBefore=state().fallMs;
+ send('keydown',' ',new Item('button'),true);
+ run();
+ assert.equal(state().cursor,2,'repeat on a focused control does not hard drop');
+ assert.ok(state().fallMs>=timeBefore);
+
  right.onpointerdown({pointerId:7,preventDefault(){}});right.onpointercancel();run();assert.equal(right.pointer,7);assert.equal(state().active.x,before+1);
+ const beforeDuplicate=state().active.x;
+ right.onclick({detail:1});
+ run();
+ assert.equal(state().active.x,beforeDuplicate,'pointer-generated click does not move twice');
+ right.click();run();
+ assert.equal(state().active.x,beforeDuplicate+1,'keyboard-generated click still moves');
+ const down=actions.find(x=>x.dataset.action==='down');
+ down.onpointerdown({pointerId:8,preventDefault(){}});
+ down.onlostpointercapture();
+ run();
+ const y=state().active.y;
+ run();run();run();run();
+ assert.equal(state().active.y,y,'lost pointer capture stops held movement before natural gravity');
+ $('hint-toggle').click();
+ assert.equal($('hint-toggle').attrs['aria-expanded'],'false');
  send('keydown',' ');send('keyup',' ');run();assert.ok(state().cursor>2);
+
  document.hidden=true;doc.get('visibilitychange')();run();
  assert.equal($('pause').textContent,'▷ Resume');
  $('endless').click();run();assert.equal($('mode-label').textContent,'ENDLESS MODE');
  assert.equal(state().mode,'endless');
+ const persisted=save.get('prism-orchard-save-v1');
+ localStorage.setItem=()=>{throw Error('storage unavailable');};
+ $('pause').click();run();
+ assert.match($('save-note').textContent,/Local storage unavailable/);
+ assert.equal(save.get('prism-orchard-save-v1'),persisted);
+ localStorage.setItem=(k,v)=>save.set(k,v);
+
  $('restart').click();run();assert.equal(state().mode,'campaign');assert.equal(state().score,0);
 });
