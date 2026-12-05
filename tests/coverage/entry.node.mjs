@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {decode} from '../../src/engine.ts';
+import {ORCHARDS} from '../../src/levels.ts';
 test('Prism Orchard board, help focus and saved progress follow player controls',async()=>{
  const n=new Map(), actions=[], win=new Map(), doc=new Map(), save=new Map([['prism-orchard-save-v1','invalid']]);let focused;
  class Item {
@@ -77,4 +78,39 @@ test('Prism Orchard board, help focus and saved progress follow player controls'
  localStorage.setItem=(k,v)=>save.set(k,v);
 
  $('restart').click();run();assert.equal(state().mode,'campaign');assert.equal(state().score,0);
+
+ const tap=key=>{send('keydown',key);send('keyup',key);};
+ const overlayText=()=> $('overlay-content').children.map(e=>e.textContent).join(' ');
+ const expectedScores=[620,1550,2630,3570,4820];
+ for(const [level,orchard] of ORCHARDS.entries()){
+  click();run();
+  assert.equal($('overlay').hidden,true,`orchard ${level+1} starts`);
+  for(const {x,dir} of orchard.solution){
+   for(let step=0;step<dir;step++)tap('ArrowUp');
+   for(let step=0;step<8&&state().active?.x!==x;step++){
+    tap(state().active.x<x?'ArrowRight':'ArrowLeft');
+   }
+   assert.equal(state().active.x,x);
+   assert.equal(state().active.dir,dir);
+   tap(' ');run();
+  }
+  assert.equal(state().score,expectedScores[level]);
+  assert.equal($('knots-bottom').textContent,'0');
+  assert.equal($('record').textContent,expectedScores[level].toLocaleString());
+  assert.equal($('overlay').hidden,false);
+  if(level<4){
+   assert.match(overlayText(),/ORCHARD RESTORED/);
+   assert.match(overlayText(),/Next orchard/);
+   click();run();
+   assert.equal(state().level,level+1);
+  }
+ }
+ assert.equal(state().status,'complete');
+ assert.match(overlayText(),/And then, dawn/);
+ assert.match($('announcement').textContent,/All five orchards restored/);
+ $('overlay-content').children.find(e=>e.textContent?.includes('Keep growing')).click();run();
+ assert.equal(state().mode,'endless');
+ assert.equal(state().level,0);
+ assert.equal(state().score,0);
+ assert.equal($('record').textContent,(4820).toLocaleString());
 });
