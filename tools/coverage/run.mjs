@@ -62,7 +62,7 @@ if (out) {
   try {
     const rawDir = path.join(dir, 'raw');
     fs.mkdirSync(rawDir);
-    const tests = ['tests/engine.test.ts', 'tests/input.test.ts', 'tests/coverage/entry.node.mjs'];
+    const tests = ['tests/engine.test.ts', 'tests/input.test.ts', 'tests/coverage/entry.node.mjs', 'tests/coverage/resume.node.mjs', 'tests/coverage/storage.node.mjs'];
     for (const test of tests) fs.accessSync(new URL(test, root), fs.constants.R_OK);
     const run = spawnSync(process.execPath, ['--import', fileURLToPath(import.meta.url), '--test', ...tests],
       { cwd: root, stdio: 'inherit', env: { ...process.env, PRISM_ORCHARD_COVERAGE_DIR: rawDir } });

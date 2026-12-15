@@ -76,3 +76,51 @@ test('inconsistent save metadata is rejected before resuming a board',()=>{
   assert.equal(decode(encode(g)),null,name);
  }
 });
+
+test('movement and rotation reject inactive input and preserve a live pair on bad direction',()=>{
+ const g=newGame();
+ assert.equal(rotate(g,-1),false);
+ assert.equal(move(g,1),false);
+ resume(g);
+ assert.equal(move(g,0),false);
+ assert.equal(rotate(g,-1),true);
+ assert.equal(g.active!.dir,3);
+ g.active=null;
+ assert.equal(move(g,1),false);
+ assert.equal(rotate(g,-1),false);
+ assert.equal(drop(g,true),false);
+});
+
+test('gravity clears an orphaned link and carries its cell to the bottom',()=>{
+ const board=emptyBoard();
+ board[0][0]={color:1,knot:false,link:1};
+ settle(board);
+ assert.equal(board[0][0],null);
+ assert.deepEqual(board[13][0],{color:1,knot:false,link:null});
+});
+
+test('snapshot validation cannot skip unfinished orchards or resume unresolved matches',()=>{
+ const g=newGame();
+ g.active=null;
+ g.status='won';
+ assert.equal(decode(encode(g)),null,'a won snapshot still has knots');
+ g.board=emptyBoard();
+ g.status='complete';
+ assert.equal(decode(encode(g)),null,'campaign completion cannot skip the final orchard');
+ g.level=4;
+ g.mode='endless';
+ assert.equal(decode(encode(g)),null,'endless mode cannot become a completed campaign');
+ const mixed=newGame();
+ for(let x=0;x<4;x++)mixed.board[11][x]=knot(0);
+ assert.equal(decode(encode(mixed)),null,'an unresolved run cannot become a resumed board');
+});
+
+test('pause leaves finished results intact',()=>{
+ const g=newGame();
+ g.status='lost';
+ g.active=null;
+ const before=encode(g);
+ pause(g);
+ resume(g);
+ assert.equal(encode(g),before);
+});
